@@ -1,0 +1,80 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+}
+@model ConcentradosMega.Services.PedidoFormVm
+@{
+    var esNuevo = Model.PedidoId is null;
+    ViewData["Title"] = esNuevo ? "Nuevo pedido" : $"Editar pedido #{Model.PedidoId}";
+}
+
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+
+@if (ViewData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<form asp-action="@(esNuevo ? "Create" : "Edit")" asp-route-id="@Model.PedidoId" method="post">
+    <div class="row g-3 mb-3">
+        <div class="col-md-6">
+            <label class="form-label" for="clienteId">Cliente</label>
+            <select id="clienteId" name="clienteId" class="form-select" required>
+                <option value="">Seleccione...</option>
+                @foreach (var c in Model.Clientes)
+                {
+                    <option value="@c.Id" selected="@(c.Id == Model.ClienteId)">@c.Texto</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <h2 class="h6">Productos</h2>
+    <p class="text-muted small">Escriba la cantidad de cada producto que lleva el pedido. Los productos con cantidad 0 no se incluyen. El precio se congela al registrar el pedido.</p>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr><th>Código</th><th>Producto</th><th class="text-end">Precio</th><th class="text-end">Existencias</th><th style="width:140px">Cantidad</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var l in Model.Lineas)
+                {
+                    <tr>
+                        <td>@l.Codigo</td>
+                        <td>@l.Nombre</td>
+                        <td class="text-end">₡@l.Precio.ToString("N2")</td>
+                        <td class="text-end">@l.Existencias</td>
+                        <td>
+                            <input name="cantidades[@l.ProductoId]" type="number" min="0" step="1" value="@l.Cantidad"
+                                   class="form-control form-control-sm cant"
+                                   data-precio="@l.Precio.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr><th colspan="4" class="text-end">Total estimado</th><th id="total">₡0.00</th></tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <button class="btn btn-success">@(esNuevo ? "Registrar pedido" : "Guardar cambios")</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+</form>
+
+@section Scripts {
+    <script>
+        function recalcular() {
+            let total = 0;
+            document.querySelectorAll('.cant').forEach(function (i) {
+                total += (parseInt(i.value) || 0) * parseFloat(i.dataset.precio);
+            });
+            document.getElementById('total').textContent =
+                '₡' + total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        document.querySelectorAll('.cant').forEach(function (i) { i.addEventListener('input', recalcular); });
+        recalcular();
+    </script>
+}

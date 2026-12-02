@@ -37,6 +37,7 @@ builder.Services.AddControllersWithViews(o =>
 builder.Services.AddScoped<FacturaService>();
 builder.Services.AddScoped<RutaService>();
 builder.Services.AddScoped<PagoService>();
+builder.Services.AddScoped<PedidoService>();
 
 var app = builder.Build();
 
