@@ -39,6 +39,10 @@
                             {
                                 <li class="nav-item"><a class="nav-link" asp-controller="Rutas" asp-action="Index">Rutas</a></li>
                             }
+                            @if (User.IsInRole(Roles.Repartidor))
+                            {
+                                <li class="nav-item"><a class="nav-link" asp-controller="Rutas" asp-action="MisEntregas">Mis entregas</a></li>
+                            }
                         </ul>
                         <div class="d-flex align-items-center gap-2 text-white-50 small">
                             <span><i class="bi bi-person-circle"></i> @User.Identity!.Name</span>
