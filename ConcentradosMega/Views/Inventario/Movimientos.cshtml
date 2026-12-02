@@ -1,0 +1,39 @@
+﻿@model List<ConcentradosMega.Services.MovimientoVm>
+@{
+    var producto = (ConcentradosMega.Services.ExistenciaVm)ViewBag.Producto;
+    ViewData["Title"] = "Movimientos de " + producto.Nombre;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Movimientos: @producto.Nombre</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Volver</a>
+</div>
+
+<p class="mb-3"><strong>Existencias actuales:</strong> @producto.Existencias (mínimo @producto.StockMinimo)</p>
+
+@if (!Model.Any())
+{
+    <p class="text-muted">Este producto todavía no tiene movimientos.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr><th>Fecha</th><th>Tipo</th><th class="text-end">Cantidad</th><th>Pedido</th><th>Observación</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr>
+                        <td>@m.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td><span class="badge @(m.Tipo == "Entrada" ? "bg-success" : "bg-secondary")">@m.Tipo</span></td>
+                        <td class="text-end">@m.Cantidad</td>
+                        <td>@(m.PedidoId is null ? "-" : "#" + m.PedidoId)</td>
+                        <td>@(m.Observacion ?? "-")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

@@ -1,0 +1,267 @@
+﻿@{
+    ViewData["Title"] = "Pedido sin conexión";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h1 class="h4 mb-0">Pedido sin conexión</h1>
+    <span id="estadoRed" class="badge bg-secondary">...</span>
+</div>
+
+<p class="text-muted small mb-1">
+    Los pedidos se guardan en este dispositivo y se envían al servidor cuando vuelva la conexión.
+    Para trabajar sin Internet, abra esta pantalla al menos una vez con conexión para guardar el catálogo.
+</p>
+<p class="small mb-3">
+    <span id="catInfo" class="text-muted"></span>
+    <button id="btnCat" type="button" class="btn btn-outline-secondary btn-sm ms-2">Actualizar catálogo</button>
+</p>
+
+<div id="msgForm" class="alert alert-danger d-none"></div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <label class="form-label" for="selCliente">Cliente</label>
+        <select id="selCliente" class="form-select"></select>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr><th>Código</th><th>Producto</th><th class="text-end">Precio</th><th style="width:140px">Cantidad</th></tr>
+        </thead>
+        <tbody id="tbodyProductos"></tbody>
+        <tfoot>
+            <tr><th colspan="3" class="text-end">Total estimado</th><th id="total">₡0.00</th></tr>
+        </tfoot>
+    </table>
+</div>
+
+<button id="btnGuardar" type="button" class="btn btn-success mb-4">Guardar pedido en este dispositivo</button>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h6 mb-0">Pedidos guardados en este dispositivo (pendientes: <span id="contPend">0</span>)</h2>
+    <button id="btnSync" type="button" class="btn btn-outline-success btn-sm">Sincronizar ahora</button>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr><th>Fecha</th><th>Cliente</th><th class="text-end">Total estimado</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody id="tbodyCola"></tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var K_CAT = 'mega_catalogo';
+            var K_COLA = 'mega_cola';
+            var token = null;
+            var sincronizando = false;
+
+            function uuid() {
+                if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                    var r = Math.random() * 16 | 0;
+                    var v = c === 'x' ? r : (r & 0x3 | 0x8);
+                    return v.toString(16);
+                });
+            }
+            function leer(k, def) {
+                try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; }
+            }
+            function guardar(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+            function esc(s) {
+                var mapa = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+                return String(s).replace(/[&<>"']/g, function (c) { return mapa[c]; });
+            }
+            function colones(n) {
+                return '₡' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            function $(id) { return document.getElementById(id); }
+
+            function mostrarError(texto) {
+                var el = $('msgForm');
+                el.textContent = texto;
+                el.classList.toggle('d-none', !texto);
+            }
+
+            function actualizarRed() {
+                var el = $('estadoRed');
+                var online = navigator.onLine;
+                el.textContent = online ? 'En línea' : 'Sin conexión';
+                el.className = 'badge ' + (online ? 'bg-success' : 'bg-warning text-dark');
+                $('btnSync').disabled = !online;
+                $('btnCat').disabled = !online;
+            }
+
+            function recalcular() {
+                var total = 0;
+                document.querySelectorAll('.cant').forEach(function (i) {
+                    total += (parseInt(i.value) || 0) * parseFloat(i.dataset.precio);
+                });
+                $('total').textContent = colones(total);
+            }
+
+            function pintarFormulario() {
+                var cat = leer(K_CAT, null);
+                var sel = $('selCliente');
+                var tb = $('tbodyProductos');
+                if (!cat) {
+                    sel.innerHTML = '<option value="">Sin catálogo guardado: conéctese a Internet y actualícelo</option>';
+                    tb.innerHTML = '';
+                    $('catInfo').textContent = 'No hay catálogo guardado en este dispositivo.';
+                    recalcular();
+                    return;
+                }
+                sel.innerHTML = '<option value="">Seleccione...</option>' + cat.clientes.map(function (c) {
+                    return '<option value="' + c.id + '">' + esc(c.texto) + '</option>';
+                }).join('');
+                tb.innerHTML = cat.productos.map(function (p) {
+                    return '<tr><td>' + esc(p.codigo) + '</td><td>' + esc(p.nombre) + '</td>' +
+                        '<td class="text-end">' + colones(p.precio) + '</td>' +
+                        '<td><input type="number" min="0" step="1" value="0" class="form-control form-control-sm cant" ' +
+                        'data-id="' + p.id + '" data-precio="' + p.precio + '" /></td></tr>';
+                }).join('');
+                $('catInfo').textContent = 'Catálogo guardado el ' + new Date(cat.generado).toLocaleString('es-CR') + '.';
+                document.querySelectorAll('.cant').forEach(function (i) { i.addEventListener('input', recalcular); });
+                recalcular();
+            }
+
+            function pintarCola() {
+                var cola = leer(K_COLA, []);
+                $('contPend').textContent = cola.filter(function (p) { return p.estado === 'pendiente'; }).length;
+                var tb = $('tbodyCola');
+                if (!cola.length) {
+                    tb.innerHTML = '<tr><td colspan="5" class="text-muted">No hay pedidos guardados en este dispositivo.</td></tr>';
+                    return;
+                }
+                tb.innerHTML = cola.slice().reverse().map(function (p) {
+                    var clase = p.estado === 'sincronizado' ? 'bg-success' : p.estado === 'error' ? 'bg-danger' : 'bg-warning text-dark';
+                    var texto = p.estado === 'sincronizado' ? 'Sincronizado' : p.estado === 'error' ? 'Con error' : 'Pendiente de sincronizar';
+                    var detalle = p.mensaje ? '<small class="d-block text-muted">' + esc(p.mensaje) + '</small>' : '';
+                    var accion = p.estado === 'pendiente' ? '' :
+                        '<button type="button" class="btn btn-outline-secondary btn-sm" data-quitar="' + p.guid + '">Quitar</button>';
+                    return '<tr><td>' + new Date(p.fecha).toLocaleString('es-CR') + '</td>' +
+                        '<td>' + esc(p.clienteTexto) + '</td>' +
+                        '<td class="text-end">' + colones(p.total) + '</td>' +
+                        '<td><span class="badge ' + clase + '">' + texto + '</span>' + detalle + '</td>' +
+                        '<td class="text-end">' + accion + '</td></tr>';
+                }).join('');
+            }
+
+            // Descarga el catálogo y el token (requiere conexión y sesión activa)
+            async function descargarCatalogo(redibujar) {
+                var r = await fetch('/api/sync/catalogo', { credentials: 'same-origin' });
+                if (!r.ok || r.redirected) throw new Error('sesion');
+                var data = await r.json();
+                token = data.token;
+                guardar(K_CAT, { clientes: data.clientes, productos: data.productos, generado: new Date().toISOString() });
+                if (redibujar) pintarFormulario();
+            }
+
+            function guardarPedido() {
+                mostrarError('');
+                var cat = leer(K_CAT, null);
+                var clienteId = parseInt($('selCliente').value);
+                if (!cat || !clienteId) { mostrarError('Seleccione un cliente.'); return; }
+
+                var lineas = [];
+                var total = 0;
+                document.querySelectorAll('.cant').forEach(function (i) {
+                    var cantidad = parseInt(i.value) || 0;
+                    if (cantidad > 0) {
+                        lineas.push({ productoId: parseInt(i.dataset.id), cantidad: cantidad });
+                        total += cantidad * parseFloat(i.dataset.precio);
+                    }
+                });
+                if (!lineas.length) { mostrarError('Agregue al menos un producto con cantidad mayor a cero.'); return; }
+
+                var cliente = cat.clientes.filter(function (c) { return c.id === clienteId; })[0];
+                var cola = leer(K_COLA, []);
+                cola.push({
+                    guid: uuid(),
+                    clienteId: clienteId,
+                    clienteTexto: cliente ? cliente.texto : String(clienteId),
+                    lineas: lineas,
+                    total: total,
+                    fecha: new Date().toISOString(),
+                    estado: 'pendiente',
+                    mensaje: ''
+                });
+                guardar(K_COLA, cola);
+
+                document.querySelectorAll('.cant').forEach(function (i) { i.value = 0; });
+                $('selCliente').value = '';
+                recalcular();
+                pintarCola();
+                if (navigator.onLine) sincronizar();
+            }
+
+            // Envía los pedidos pendientes en orden de creación (FIFO)
+            async function sincronizar() {
+                if (sincronizando || !navigator.onLine) return;
+                var cola = leer(K_COLA, []);
+                var pendientes = cola.filter(function (p) { return p.estado === 'pendiente'; });
+                if (!pendientes.length) return;
+
+                sincronizando = true;
+                try {
+                    await descargarCatalogo(false);   // renueva el token y el catálogo guardado
+                    for (var i = 0; i < pendientes.length; i++) {
+                        var p = pendientes[i];
+                        try {
+                            var r = await fetch('/api/sync/pedidos', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                                body: JSON.stringify({ guid: p.guid, clienteId: p.clienteId, lineas: p.lineas })
+                            });
+                            var tipo = r.headers.get('content-type') || '';
+                            if (!r.ok || r.redirected || tipo.indexOf('json') < 0) throw new Error('sesion');
+                            var res = await r.json();
+                            if (res.ok) { p.estado = 'sincronizado'; p.pedidoId = res.pedidoId; p.mensaje = res.mensaje; }
+                            else { p.estado = 'error'; p.mensaje = res.mensaje; }
+                            guardar(K_COLA, cola);
+                        } catch (e) {
+                            break;   // sin red o sesión vencida: los pendientes se conservan y se reintentan después
+                        }
+                    }
+                } catch (e) {
+                    // sin conexión o sesión vencida: no se pierde nada
+                } finally {
+                    sincronizando = false;
+                    pintarCola();
+                }
+            }
+
+            $('btnGuardar').addEventListener('click', guardarPedido);
+            $('btnSync').addEventListener('click', sincronizar);
+            $('btnCat').addEventListener('click', function () {
+                descargarCatalogo(true).catch(function () { mostrarError('No se pudo actualizar el catálogo. Verifique la conexión y la sesión.'); });
+            });
+            $('tbodyCola').addEventListener('click', function (e) {
+                var guid = e.target.getAttribute('data-quitar');
+                if (!guid) return;
+                guardar(K_COLA, leer(K_COLA, []).filter(function (p) { return p.guid !== guid; }));
+                pintarCola();
+            });
+            window.addEventListener('online', function () { actualizarRed(); sincronizar(); });
+            window.addEventListener('offline', actualizarRed);
+
+            // Permite que esta pantalla abra sin Internet
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(function () { });
+            }
+
+            actualizarRed();
+            pintarFormulario();
+            pintarCola();
+            if (navigator.onLine) {
+                descargarCatalogo(true).catch(function () { }).then(sincronizar);
+            }
+        })();
+    </script>
+}

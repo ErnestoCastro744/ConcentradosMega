@@ -37,6 +37,8 @@ builder.Services.AddControllersWithViews(o =>
 builder.Services.AddScoped<FacturaService>();
 builder.Services.AddScoped<RutaService>();
 builder.Services.AddScoped<PagoService>();
+builder.Services.AddScoped<InventarioService>();
+builder.Services.AddScoped<SincronizacionService>();
 
 var app = builder.Build();
 
