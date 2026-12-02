@@ -38,8 +38,17 @@
                             }
                             @if (User.IsInRole(Roles.Administrador))
                             {
-                                <li class="nav-item"><a class="nav-link" asp-controller="Rutas" asp-action="Index">Rutas</a></li>
-                                
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-controller="Rutas"
+                                       asp-action="Index">Rutas</a>
+                                </li>
+
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-controller="Usuarios"
+                                       asp-action="Index">
+                                        <i class="bi bi-people-fill"></i> Empleados
+                                    </a>
+                                </li>
                             }
                             @if (User.IsInRole(Roles.Repartidor))
                             {
