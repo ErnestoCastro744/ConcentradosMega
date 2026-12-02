@@ -67,6 +67,6 @@ dotnet test
 | Base de datos, entidades, datos de prueba | Ernesto | Hecho (adelantado por Zahid, revisar) |
 | Factura PDF (ECU-02) y Rutas (ECU-04) | Zahid | Hecho |
 | Clientes y Productos | Ian | Hecho |
-| Pedidos y Ventas (ECU-01) | Dilan | Pendiente |
-| Inventario y pedido sin conexión (ECU-05) | Brandon | Pendiente |
+| Pedidos y Ventas (ECU-01) | Dilan | Hecho |
+| Inventario y pedido sin conexión (ECU-05) | Brandon | Hecho |
 | Pagos (ECU-03) | Ernesto | Hecho |
