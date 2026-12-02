@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using ConcentradosMega.Data;
 using ConcentradosMega.Services;
 using Microsoft.AspNetCore.Antiforgery;
@@ -47,12 +47,13 @@ public class SyncController : Controller
     // Recibe un pedido creado sin conexión
     [HttpPost("api/sync/pedidos")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Recibir([FromBody] SyncPedidoDto dto)
+    public async Task<IActionResult> Recibir([FromBody] SyncPedidoDto dto, [FromServices] BitacoraSolicitud bitacora)
     {
         if (dto is null) return BadRequest();
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var r = await _sync.RecibirAsync(dto, userId);
+        bitacora.RegistrarSincronizacion(r.Ok, r.Duplicado, r.PedidoId);
         return Json(new { ok = r.Ok, duplicado = r.Duplicado, pedidoId = r.PedidoId, mensaje = r.Mensaje });
     }
 }

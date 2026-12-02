@@ -1,0 +1,92 @@
+@using ConcentradosMega.Models
+@model ConcentradosMega.Controllers.PedidosIndexVm
+@{
+    var esAdmin = User.IsInRole(Roles.Administrador);
+    ViewData["Title"] = esAdmin ? "Pedidos" : "Mis pedidos";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="Index" method="get" class="row gx-2 gy-2 align-items-end mb-4">
+    <div class="col-12 col-sm-5">
+        <label asp-for="Buscar" class="form-label">Cliente o número de pedido</label>
+        <input asp-for="Buscar" class="form-control" type="search" />
+    </div>
+    <div class="col-12 col-sm-4 col-lg-3">
+        <label asp-for="Estado" class="form-label">Estado</label>
+        <select asp-for="Estado" class="form-select">
+            <option value="">Todos los estados</option>
+            <option value="@EstadosPedido.Pendiente">Pendiente</option>
+            <option value="@EstadosPedido.Confirmado">Confirmado</option>
+            <option value="@EstadosPedido.Anulado">Anulado</option>
+        </select>
+    </div>
+    <div class="col-auto"><button class="btn btn-mega" type="submit">Filtrar</button></div>
+    @if (Model.Buscar is not null || Model.Estado is not null)
+    {
+        <div class="col-auto"><a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a></div>
+    }
+</form>
+
+@if (Model.Pedidos.Count == 0)
+{
+    <p class="text-muted" role="status">No hay pedidos para esta selección.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle table-hover">
+            <thead>
+                <tr>
+                    <th scope="col">Pedido</th>
+                    <th scope="col">Cliente</th>
+                    @if (esAdmin)
+                    {
+                        <th scope="col">Vendedor</th>
+                    }
+                    <th scope="col">Fecha</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var pedido in Model.Pedidos)
+                {
+                    var estadoClase = pedido.Estado switch
+                    {
+                        EstadosPedido.Confirmado => "bg-success",
+                        EstadosPedido.Anulado => "bg-secondary",
+                        _ => "bg-warning text-dark"
+                    };
+                    <tr>
+                        <th scope="row"><a asp-action="Detalle" asp-route-id="@pedido.Id">Pedido #@pedido.Id</a></th>
+                        <td>@pedido.Cliente</td>
+                        @if (esAdmin)
+                        {
+                            <td>@pedido.Vendedor</td>
+                        }
+                        <td class="text-nowrap">@pedido.Fecha.ToString("dd/MM/yyyy")</td>
+                        <td><span class="badge @estadoClase">@pedido.Estado</span></td>
+                        <td class="text-end text-nowrap">₡@pedido.Total.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (Model.AntesDe is not null || Model.Siguiente is not null)
+{
+    <nav class="d-flex gap-2 mt-3" aria-label="Páginas de pedidos">
+        @if (Model.AntesDe is not null)
+        {
+            <a asp-action="Index" asp-route-buscar="@Model.Buscar" asp-route-estado="@Model.Estado"
+               class="btn btn-outline-secondary">Más recientes</a>
+        }
+        @if (Model.Siguiente is int siguiente)
+        {
+            <a asp-action="Index" asp-route-buscar="@Model.Buscar" asp-route-estado="@Model.Estado"
+               asp-route-antesDe="@siguiente" class="btn btn-outline-secondary">Más antiguos</a>
+        }
+    </nav>
+}

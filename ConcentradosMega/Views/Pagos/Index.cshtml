@@ -1,24 +1,81 @@
-﻿@model List<ConcentradosMega.Services.VentaSaldoVm>
+@model ConcentradosMega.Services.PagosIndexVm
 @{
     ViewData["Title"] = "Pagos";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h4 mb-0">Pagos y saldos</h1>
-    @if (User.IsInRole("Administrador"))
-    {
+    <h1 class="h4 mb-0">@(Model.SoloConSaldo ? "Ventas con saldo por cobrar" : "Pagos y saldos")</h1>
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.SoloConSaldo)
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Todas las ventas</a>
+        }
+        else
+        {
+            <a asp-action="Index" asp-route-soloConSaldo="true" class="btn btn-outline-secondary btn-sm">Ventas por cobrar</a>
+        }
         <a asp-action="Pendientes" class="btn btn-outline-success btn-sm">Pagos pendientes</a>
-    }
+    </div>
 </div>
+
+@if (ViewData["PedidoSincronizado"] is int sincronizado)
+{
+    <div class="alert alert-success d-flex flex-wrap gap-2 align-items-center" role="status">
+        <span>Pedido #@sincronizado sincronizado.</span>
+        <a asp-controller="Pedidos" asp-action="Detalle" asp-route-id="@sincronizado" class="alert-link">Ver pedido</a>
+    </div>
+}
 
 @if (TempData["PagoOk"] is string ok)
 {
     <div class="alert alert-success">@ok</div>
 }
 
-@if (!Model.Any())
+@if (TempData["PagoError"] is string error)
 {
-    <p class="text-muted">No hay ventas registradas.</p>
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (Model.PedidosSinConfirmar.Count > 0)
+{
+    <section class="mb-4" aria-labelledby="pedidos-sincronizados">
+        <h2 id="pedidos-sincronizados" class="h5">Pedidos sincronizados pendientes de confirmar</h2>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Pedido</th>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col" class="text-end">Total</th>
+                        <th scope="col"><span class="visually-hidden">Acción</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pedido in Model.PedidosSinConfirmar)
+                    {
+                        <tr>
+                            <td><a asp-controller="Pedidos" asp-action="Detalle" asp-route-id="@pedido.PedidoId">#@pedido.PedidoId</a></td>
+                            <td>@pedido.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td>@pedido.Cliente</td>
+                            <td class="text-end">₡@pedido.Total.ToString("N2")</td>
+                            <td class="text-end">
+                                <form asp-action="ConfirmarPedido" method="post">
+                                    <input type="hidden" name="pedidoId" value="@pedido.PedidoId" />
+                                    <button type="submit" class="btn btn-mega btn-sm">Confirmar y abrir pagos</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@if (Model.Ventas.Count == 0)
+{
+    <p class="text-muted">@(Model.SoloConSaldo ? "No hay ventas con saldo por cobrar." : "No hay ventas registradas.")</p>
 }
 else
 {
@@ -36,10 +93,10 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var v in Model)
+                @foreach (var v in Model.Ventas)
                 {
                     <tr>
-                        <td><strong>#@v.VentaId</strong> <small class="text-muted">(pedido #@v.PedidoId)</small></td>
+                        <td><strong>#@v.VentaId</strong> <a asp-controller="Pedidos" asp-action="Detalle" asp-route-id="@v.PedidoId" class="small ms-1">Pedido #@v.PedidoId</a></td>
                         <td>@v.Fecha.ToString("dd/MM/yyyy")</td>
                         <td>@v.Cliente</td>
                         <td class="text-end">₡@v.Total.ToString("N2")</td>

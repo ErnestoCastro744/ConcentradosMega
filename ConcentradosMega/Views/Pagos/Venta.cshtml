@@ -1,16 +1,20 @@
-﻿@model ConcentradosMega.Services.DetalleVentaVm
+@model ConcentradosMega.Services.DetalleVentaVm
 @{
     ViewData["Title"] = $"Pagos de la venta #{Model.Venta.VentaId}";
+    var saldoActualizado = TempData["SaldoActualizado"] is true;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h4 mb-0">Venta #@Model.Venta.VentaId <small class="text-muted">@Model.Venta.Cliente</small></h1>
-    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Volver</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Pedidos" asp-action="Detalle" asp-route-id="@Model.Venta.PedidoId" class="btn btn-outline-success btn-sm">Ver pedido</a>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Volver a pagos</a>
+    </div>
 </div>
 
 @if (TempData["PagoOk"] is string ok)
 {
-    <div class="alert alert-success">@ok</div>
+    <div class="alert alert-success" role="status">@ok</div>
 }
 @if (TempData["PagoError"] is string error)
 {
@@ -20,7 +24,7 @@
 <div class="row g-2 mb-3 text-center">
     <div class="col-4"><div class="border rounded p-2"><small class="text-muted d-block">Total</small><strong>₡@Model.Venta.Total.ToString("N2")</strong></div></div>
     <div class="col-4"><div class="border rounded p-2"><small class="text-muted d-block">Pagado (aprobado)</small><strong>₡@Model.Venta.Pagado.ToString("N2")</strong></div></div>
-    <div class="col-4"><div class="border rounded p-2"><small class="text-muted d-block">Saldo</small><strong>₡@Model.Venta.Saldo.ToString("N2")</strong></div></div>
+    <div class="col-4"><div class="border rounded p-2 @(saldoActualizado ? "saldo-actualizado" : "")"><small class="text-muted d-block">@(saldoActualizado ? "Saldo actualizado" : "Saldo")</small><strong>₡@Model.Venta.Saldo.ToString("N2")</strong></div></div>
 </div>
 
 @if (Model.Venta.Saldo > 0)
@@ -51,7 +55,13 @@
     </form>
 }
 
-<h2 class="h6">Historial de pagos</h2>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <h2 class="h6 mb-0">Historial de pagos</h2>
+    @if (Model.Pagos.Any(p => p.Estado == ConcentradosMega.Services.PagoService.Pendiente))
+    {
+        <a asp-action="Pendientes" asp-route-ventaId="@Model.Venta.VentaId" class="btn btn-outline-success btn-sm">Confirmar pagos pendientes</a>
+    }
+</div>
 @if (!Model.Pagos.Any())
 {
     <p class="text-muted">Esta venta todavía no tiene pagos.</p>

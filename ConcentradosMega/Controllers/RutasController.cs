@@ -59,7 +59,7 @@ public class RutasController : Controller
     }
 
     [Authorize(Roles = Roles.Administrador), HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Crear(RutaFormViewModel vm)
+    public async Task<IActionResult> Crear(RutaFormViewModel vm, [FromServices] BitacoraSolicitud bitacora)
     {
         var repartidores = await _users.GetUsersInRoleAsync(Roles.Repartidor);
         if (!repartidores.Any(r => r.Id == vm.RepartidorId))
@@ -77,7 +77,11 @@ public class RutasController : Controller
 
         var errores = await _rutas.AsignarPedidosAsync(ruta.Id, vm.PedidoIds);
         TempData["Ok"] = "Ruta creada.";
-        if (errores.Count > 0) TempData["Error"] = string.Join(" ", errores);
+        if (errores.Count > 0)
+        {
+            bitacora.MarcarParcial();
+            TempData["Error"] = string.Join(" ", errores);
+        }
         return RedirectToAction(nameof(Detalle), new { id = ruta.Id });
     }
 
@@ -95,24 +99,37 @@ public class RutasController : Controller
     }
 
     [Authorize(Roles = Roles.Administrador), HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Asignar(int id, List<int> pedidoIds)
+    public async Task<IActionResult> Asignar(int id, List<int> pedidoIds, [FromServices] BitacoraSolicitud bitacora)
     {
         if (pedidoIds.Count == 0)
+        {
+            bitacora.MarcarRechazo();
             TempData["Error"] = "Seleccione al menos un pedido.";
+        }
         else
         {
             var errores = await _rutas.AsignarPedidosAsync(id, pedidoIds);
-            if (errores.Count > 0) TempData["Error"] = string.Join(" ", errores);
+            if (errores.Count > 0)
+            {
+                if (errores.Count >= pedidoIds.Distinct().Count()) bitacora.MarcarRechazo();
+                else bitacora.MarcarParcial();
+                TempData["Error"] = string.Join(" ", errores);
+            }
             else TempData["Ok"] = "Pedidos asignados.";
         }
         return RedirectToAction(nameof(Detalle), new { id });
     }
 
     [Authorize(Roles = Roles.Administrador), HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Quitar(int id, int rutaPedidoId)
+    public async Task<IActionResult> Quitar(int id, int rutaPedidoId, [FromServices] BitacoraSolicitud bitacora)
     {
         var error = await _rutas.QuitarPedidoAsync(rutaPedidoId);
-        if (error != null) TempData["Error"] = error; else TempData["Ok"] = "Pedido quitado de la ruta.";
+        if (error != null)
+        {
+            bitacora.MarcarRechazo();
+            TempData["Error"] = error;
+        }
+        else TempData["Ok"] = "Pedido quitado de la ruta.";
         return RedirectToAction(nameof(Detalle), new { id });
     }
 
@@ -133,11 +150,16 @@ public class RutasController : Controller
     }
 
     [Authorize(Roles = Roles.Repartidor + "," + Roles.Administrador), HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CambiarEstado(int rutaPedidoId, string estado, string? observacion, string? volver)
+    public async Task<IActionResult> CambiarEstado(int rutaPedidoId, string estado, string? observacion, string? volver, [FromServices] BitacoraSolicitud bitacora)
     {
         var error = await _rutas.CambiarEstadoEntregaAsync(rutaPedidoId, estado, observacion, UsuarioId,
             User.IsInRole(Roles.Administrador));
-        if (error != null) TempData["Error"] = error; else TempData["Ok"] = $"Entrega marcada como «{estado}».";
+        if (error != null)
+        {
+            bitacora.MarcarRechazo();
+            TempData["Error"] = error;
+        }
+        else TempData["Ok"] = $"Entrega marcada como «{estado}».";
         return Url.IsLocalUrl(volver) ? Redirect(volver!) : RedirectToAction(nameof(MisEntregas));
     }
 

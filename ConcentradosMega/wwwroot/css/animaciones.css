@@ -1,0 +1,79 @@
+@media (prefers-reduced-motion: no-preference) {
+  .app-content {
+    animation: entrada-contenido .52s cubic-bezier(.2, .75, .3, 1);
+  }
+
+  .app-content .alert:not(.fade) {
+    animation: entrada-contenido .45s ease-out;
+  }
+
+  .dashboard-hero::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 34%, rgba(230, 245, 212, .28) 50%, transparent 66%);
+    pointer-events: none;
+    content: "";
+    animation: luz-encabezado .95s .12s ease-in-out both;
+  }
+
+  .dashboard-hero-icon {
+    animation: entrada-icono .72s .1s cubic-bezier(.2, .75, .3, 1) backwards;
+  }
+
+  .dashboard-metrics > *, .dashboard-shortcuts > * {
+    animation: entrada-tarjeta .5s var(--demora-tarjeta, .16s) cubic-bezier(.2, .75, .3, 1) backwards;
+  }
+
+  .dashboard-metrics > :nth-child(2), .dashboard-shortcuts > :nth-child(2) { --demora-tarjeta: .24s; }
+  .dashboard-metrics > :nth-child(3), .dashboard-shortcuts > :nth-child(3) { --demora-tarjeta: .32s; }
+  .dashboard-metrics > :nth-child(4), .dashboard-shortcuts > :nth-child(4) { --demora-tarjeta: .4s; }
+  .dashboard-metrics > :nth-child(5) { --demora-tarjeta: .48s; }
+
+  .app-nav-link {
+    transition: background-color .2s ease-out, color .2s ease-out;
+  }
+
+  a.dashboard-metric, .dashboard-shortcut {
+    transition: transform .2s ease-out, box-shadow .2s ease-out,
+      border-color .2s ease-out, background-color .2s ease-out;
+  }
+
+  a.dashboard-metric:is(:hover, :focus-visible), .dashboard-shortcut:is(:hover, :focus-visible) {
+    transform: translateY(-5px);
+    box-shadow: 0 14px 28px rgba(21, 61, 43, .17);
+  }
+}
+
+@keyframes entrada-contenido {
+  from { opacity: .35; transform: translateY(1rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes entrada-tarjeta {
+  from { opacity: 0; transform: translateY(1.1rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes entrada-icono {
+  from { opacity: 0; transform: translateX(2.5rem) scale(.88); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes luz-encabezado {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-progress { animation: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .saldo-actualizado { animation: destacar-saldo .85s ease-out; }
+}
+
+@keyframes destacar-saldo {
+  from { background-color: #a8d8b4; }
+  to { background-color: var(--mega-claro); }
+}

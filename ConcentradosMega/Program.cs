@@ -31,8 +31,13 @@ builder.Services.ConfigureApplicationCookie(o =>
 });
 
 // Todo requiere sesión salvo lo marcado con [AllowAnonymous]
+builder.Services.AddScoped<BitacoraSolicitud>();
 builder.Services.AddControllersWithViews(o =>
-    o.Filters.Add(new AuthorizeFilter(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())));
+{
+    o.Filters.Add(new AuthorizeFilter(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build()));
+    o.Filters.AddService<BitacoraFiltro>();
+});
+builder.Services.AddScoped<BitacoraFiltro>();
 
 builder.Services.AddScoped<FacturaService>();
 builder.Services.AddScoped<RutaService>();

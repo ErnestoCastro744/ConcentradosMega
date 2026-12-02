@@ -1,4 +1,6 @@
-﻿using ConcentradosMega.Services;
+using System.Security.Claims;
+using ConcentradosMega.Models;
+using ConcentradosMega.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -20,6 +22,16 @@ public class InventarioController : Controller
         ViewBag.EsAdmin = User.IsInRole("Administrador");
         ViewBag.Alertas = (await _inventario.ListarAsync(null, true)).Count;
         return View(await _inventario.ListarAsync(q, soloAlertas));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Compras(bool menos, CancellationToken cancelacion)
+    {
+        var esAdmin = User.IsInRole(Roles.Administrador);
+        ViewData["Menos"] = menos;
+        ViewData["EsAdmin"] = esAdmin;
+        return View(await _inventario.ListarComprasPorProductoAsync(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)!, esAdmin, menos, cancelacion));
     }
 
     public async Task<IActionResult> Movimientos(int id)

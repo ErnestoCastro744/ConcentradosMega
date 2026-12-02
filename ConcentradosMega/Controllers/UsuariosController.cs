@@ -1,6 +1,7 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using ConcentradosMega.Models;
+using ConcentradosMega.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -129,7 +130,7 @@ public class UsuariosController : Controller
 
     // Activar o desactivar. Un usuario desactivado no puede iniciar sesión.
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CambiarEstado(string id)
+    public async Task<IActionResult> CambiarEstado(string id, [FromServices] BitacoraSolicitud bitacora)
     {
         var usuario = await _userManager.FindByIdAsync(id);
         if (usuario is null) return NotFound();
@@ -138,6 +139,7 @@ public class UsuariosController : Controller
         {
             if (usuario.Id == UserId)
             {
+                bitacora.MarcarRechazo();
                 TempData["Error"] = "No puede desactivar su propia cuenta.";
                 return RedirectToAction(nameof(Index));
             }
@@ -148,6 +150,7 @@ public class UsuariosController : Controller
                 var admins = await _userManager.GetUsersInRoleAsync("Administrador");
                 if (!admins.Any(a => a.Activo && a.Id != usuario.Id))
                 {
+                    bitacora.MarcarRechazo();
                     TempData["Error"] = "No se puede desactivar al único Administrador activo.";
                     return RedirectToAction(nameof(Index));
                 }

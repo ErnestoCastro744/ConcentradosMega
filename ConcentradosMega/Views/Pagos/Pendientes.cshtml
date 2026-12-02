@@ -1,16 +1,25 @@
-﻿@model List<ConcentradosMega.Services.PagoPendienteVm>
+@model List<ConcentradosMega.Services.PagoPendienteVm>
 @{
     ViewData["Title"] = "Pagos pendientes";
+    var ventaId = ViewData["VentaId"] as int?;
+    var saldoActualizado = TempData["SaldoActualizado"] is true;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h4 mb-0">Pagos pendientes de aprobación</h1>
-    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Volver</a>
+    <h1 class="h4 mb-0">Pagos pendientes de confirmación</h1>
+    @if (ventaId is int id)
+    {
+        <a asp-action="Venta" asp-route-id="@id" class="btn btn-outline-secondary btn-sm">Volver a la venta</a>
+    }
+    else
+    {
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Volver a pagos</a>
+    }
 </div>
 
 @if (TempData["PagoOk"] is string ok)
 {
-    <div class="alert alert-success">@ok</div>
+    <div class="alert alert-success @(saldoActualizado ? "saldo-actualizado" : "")" role="status">@ok</div>
 }
 @if (TempData["PagoError"] is string error)
 {
@@ -41,14 +50,19 @@ else
                         <td class="text-end text-nowrap">
                             <form asp-action="Resolver" method="post" class="d-inline">
                                 <input type="hidden" name="id" value="@p.PagoId" />
+                                <input type="hidden" name="ventaId" value="@ventaId" />
                                 <input type="hidden" name="aprobar" value="true" />
-                                <button class="btn btn-success btn-sm">Aprobar</button>
+                                <button type="submit" class="btn btn-mega btn-sm">Confirmar pago</button>
                             </form>
-                            <form asp-action="Resolver" method="post" class="d-inline">
-                                <input type="hidden" name="id" value="@p.PagoId" />
-                                <input type="hidden" name="aprobar" value="false" />
-                                <button class="btn btn-outline-danger btn-sm">Rechazar</button>
-                            </form>
+                            @if (User.IsInRole(ConcentradosMega.Models.Roles.Administrador))
+                            {
+                                <form asp-action="Resolver" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@p.PagoId" />
+                                <input type="hidden" name="ventaId" value="@ventaId" />
+                                    <input type="hidden" name="aprobar" value="false" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Rechazar</button>
+                                </form>
+                            }
                         </td>
                     </tr>
                 }

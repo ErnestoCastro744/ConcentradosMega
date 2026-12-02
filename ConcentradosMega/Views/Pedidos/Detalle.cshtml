@@ -1,0 +1,178 @@
+@using ConcentradosMega.Models
+@model ConcentradosMega.Controllers.PedidoDetalleVm
+@{
+    var pedido = Model.Pedido;
+    ViewData["Title"] = $"Pedido #{pedido.Id}";
+    var pasos = new List<(DateTime Fecha, string Titulo, string? Detalle)>
+    {
+        (pedido.Fecha, Model.OrigenLocal ? "Pedido recibido por sincronización" : "Pedido registrado", null)
+    };
+    if (Model.FechaVenta is DateTime fechaVenta)
+        pasos.Add((fechaVenta, "Pedido confirmado", $"Venta #{Model.VentaId}"));
+    foreach (var abono in Model.Abonos)
+        pasos.Add((abono.Fecha, $"Abono registrado por {abono.Metodo}", $"₡{abono.Monto:N2} · {abono.Estado}"));
+    if (Model.FechaFactura is DateTime fechaFactura)
+        pasos.Add((fechaFactura, "Factura emitida", $"FAC-{Model.ConsecutivoFactura:D6}"));
+    if (Model.FechaEntrega is DateTime fechaEntrega)
+        pasos.Add((fechaEntrega, $"Entrega: {Model.EstadoEntrega}", Model.ObservacionEntrega));
+}
+
+<a asp-action="Index" class="text-decoration-none d-inline-block mb-3">Volver a pedidos</a>
+<header class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h2 mb-1">Pedido #@pedido.Id</h1>
+        <p class="text-muted mb-0">@pedido.Cliente · @pedido.Vendedor</p>
+    </div>
+    <span class="badge @(pedido.Estado == EstadosPedido.Confirmado ? "bg-success" :
+        pedido.Estado == EstadosPedido.Anulado ? "bg-secondary" : "bg-warning text-dark") fs-6">@pedido.Estado</span>
+</header>
+
+@if (TempData["PagoOk"] is string ok)
+{
+    <div class="alert alert-success" role="status">@ok</div>
+}
+@if (TempData["PagoError"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+@if (pedido.Estado == EstadosPedido.Anulado && !string.IsNullOrWhiteSpace(Model.MotivoAnulacion))
+{
+    <p class="alert alert-secondary">@Model.MotivoAnulacion</p>
+}
+
+<div class="row g-3 mb-4">
+    <section class="col-12 col-lg-7" aria-labelledby="productos-pedido">
+        <h2 id="productos-pedido" class="h5">Productos</h2>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Producto</th>
+                        <th scope="col" class="text-end">Cantidad</th>
+                        <th scope="col" class="text-end">Precio unitario</th>
+                        <th scope="col" class="text-end">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var linea in Model.Lineas)
+                    {
+                        <tr>
+                            <th scope="row">@linea.Producto</th>
+                            <td class="text-end">@linea.Cantidad</td>
+                            <td class="text-end text-nowrap">₡@linea.Precio.ToString("N2")</td>
+                            <td class="text-end text-nowrap">₡@linea.Subtotal.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr><th scope="row" colspan="3" class="text-end">Total del pedido</th><td class="text-end text-nowrap">₡@pedido.Total.ToString("N2")</td></tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+
+    <div class="col-12 col-lg-5">
+        <section class="card" aria-labelledby="acciones-pedido">
+            <div class="card-body">
+                <h2 id="acciones-pedido" class="h5">Acciones del pedido</h2>
+                @if (Model.VentaId is int ventaId)
+                {
+                    <dl class="pedido-saldos">
+                        <div><dt>Pagado</dt><dd>₡@Model.Pagado.ToString("N2")</dd></div>
+                        <div><dt>Saldo</dt><dd>₡@(Model.Saldo.GetValueOrDefault().ToString("N2"))</dd></div>
+                    </dl>
+                    <div class="d-flex flex-wrap gap-2">
+                        @if (Model.PagoPorConfirmar)
+                        {
+                            <a asp-controller="Pagos" asp-action="Pendientes" asp-route-ventaId="@ventaId" class="btn btn-mega">Confirmar abono</a>
+                        }
+                        <a asp-controller="Pagos" asp-action="Venta" asp-route-id="@ventaId"
+                           class="btn @(Model.Saldo > 0 && !Model.PagoPorConfirmar ? "btn-mega" : "btn-outline-secondary")">
+                            @(Model.Saldo > 0 ? "Registrar abono" : "Ver pagos")
+                        </a>
+                        @if (Model.FacturaId is int facturaId)
+                        {
+                            <a asp-controller="Facturas" asp-action="Ver" asp-route-id="@facturaId" class="btn btn-outline-secondary">Ver factura</a>
+                        }
+                        else if (pedido.Estado == EstadosPedido.Confirmado)
+                        {
+                            <form asp-controller="Facturas" asp-action="Generar" method="post">
+                                <input type="hidden" name="ventaId" value="@ventaId" />
+                                <button class="btn btn-outline-secondary" type="submit">Generar factura</button>
+                            </form>
+                        }
+                        @if (Model.RutaId is not null)
+                        {
+                            <a href="#entrega-pedido" class="btn btn-outline-secondary">Ver entrega</a>
+                        }
+                    </div>
+                }
+                else if (pedido.Estado == EstadosPedido.Pendiente)
+                {
+                    <form asp-controller="Pagos" asp-action="ConfirmarPedido" method="post">
+                        <input type="hidden" name="pedidoId" value="@pedido.Id" />
+                        <input type="hidden" name="desdePedido" value="true" />
+                        <button class="btn btn-mega" type="submit">Confirmar pedido</button>
+                    </form>
+                }
+                else if (Model.RutaId is not null)
+                {
+                    <a href="#entrega-pedido" class="btn btn-outline-secondary">Ver entrega</a>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">No hay acciones disponibles para este pedido.</p>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+<div class="row g-3">
+    <section class="col-12 col-lg-7" aria-labelledby="seguimiento-pedido">
+        <div class="card">
+            <div class="card-body">
+                <h2 id="seguimiento-pedido" class="h5">Seguimiento</h2>
+                <ol class="pedido-seguimiento mb-0">
+                    @foreach (var paso in pasos.OrderBy(p => p.Fecha))
+                    {
+                        <li>
+                            <time class="text-muted small" datetime="@paso.Fecha.ToString("s")">@paso.Fecha.ToString("dd/MM/yyyy HH:mm")</time>
+                            <div class="fw-semibold">@paso.Titulo</div>
+                            @if (paso.Detalle is not null)
+                            {
+                                <div class="text-muted">@paso.Detalle</div>
+                            }
+                        </li>
+                    }
+                </ol>
+            </div>
+        </div>
+    </section>
+
+    <section class="col-12 col-lg-5" aria-labelledby="entrega-pedido">
+        <div class="card">
+            <div class="card-body">
+                <h2 id="entrega-pedido" class="h5">Entrega</h2>
+                @if (Model.RutaId is int rutaId)
+                {
+                    <p class="mb-1 fw-semibold">@Model.Ruta</p>
+                    <p class="mb-2">Programada para @Model.FechaRuta?.ToString("dd/MM/yyyy")</p>
+                    <p class="mb-2"><span class="badge text-bg-light border">@Model.EstadoEntrega</span></p>
+                    @if (Model.ObservacionEntrega is not null)
+                    {
+                        <p>@Model.ObservacionEntrega</p>
+                    }
+                    @if (User.IsInRole(Roles.Administrador))
+                    {
+                        <a asp-controller="Rutas" asp-action="Detalle" asp-route-id="@rutaId">Abrir ruta</a>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted mb-0">Sin ruta asignada.</p>
+                }
+            </div>
+        </div>
+    </section>
+</div>

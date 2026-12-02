@@ -1,4 +1,4 @@
-﻿using ConcentradosMega.Data;
+using ConcentradosMega.Data;
 using ConcentradosMega.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +14,8 @@ public class ExistenciaVm
 
     public string Nivel => Existencias <= 0 ? "Agotado" : Existencias < StockMinimo ? "Bajo el mínimo" : "Normal";
 }
+
+public sealed record CompraProductoVm(string Codigo, string Nombre, long Unidades);
 
 public class MovimientoVm
 {
@@ -41,8 +43,8 @@ public class InventarioService
 
     public InventarioService(AppDbContext db) => _db = db;
 
-    private IQueryable<ExistenciaVm> ConsultaExistencias() =>
-        from p in _db.Productos.AsNoTracking()
+    internal static IQueryable<ExistenciaVm> ConsultaExistencias(AppDbContext db) =>
+        from p in db.Productos.AsNoTracking()
         where p.Estado
         select new ExistenciaVm
         {
@@ -50,14 +52,14 @@ public class InventarioService
             Codigo = p.Codigo,
             Nombre = p.Nombre,
             StockMinimo = p.StockMinimo,
-            Existencias = _db.MovimientosInventario
+            Existencias = db.MovimientosInventario
                 .Where(m => m.ProductoId == p.Id)
                 .Sum(m => (int?)(m.Tipo == TiposMovimiento.Entrada ? m.Cantidad : -m.Cantidad)) ?? 0
         };
 
     public async Task<List<ExistenciaVm>> ListarAsync(string? q, bool soloAlertas)
     {
-        var query = ConsultaExistencias();
+        var query = ConsultaExistencias(_db);
         if (!string.IsNullOrWhiteSpace(q))
         {
             q = q.Trim();
@@ -71,8 +73,32 @@ public class InventarioService
         return lista;
     }
 
+    public async Task<List<CompraProductoVm>> ListarComprasPorProductoAsync(
+        string usuarioId, bool esAdmin, bool menos, CancellationToken cancelacion = default)
+    {
+        var unidadesPorProducto = _db.DetallesPedido
+            .Where(d => d.Pedido!.Estado == EstadosPedido.Confirmado && d.Pedido.Venta != null &&
+                (esAdmin || d.Pedido.VendedorId == usuarioId))
+            .GroupBy(d => d.ProductoId)
+            .Select(g => new { ProductoId = g.Key, Unidades = g.Sum(d => (long?)d.Cantidad) });
+
+        var compras = from producto in _db.Productos.AsNoTracking()
+                      where producto.Estado
+                      join venta in unidadesPorProducto on producto.Id equals venta.ProductoId into ventas
+                      from venta in ventas.DefaultIfEmpty()
+                      select new { producto.Codigo, producto.Nombre, Unidades = venta!.Unidades ?? 0L };
+
+        var ordenadas = menos
+            ? compras.OrderBy(p => p.Unidades)
+            : compras.OrderByDescending(p => p.Unidades);
+
+        return await ordenadas.ThenBy(p => p.Nombre).ThenBy(p => p.Codigo)
+            .Select(p => new CompraProductoVm(p.Codigo, p.Nombre, p.Unidades))
+            .ToListAsync(cancelacion);
+    }
+
     public async Task<ExistenciaVm?> ObtenerAsync(int productoId) =>
-        await ConsultaExistencias().FirstOrDefaultAsync(e => e.ProductoId == productoId);
+        await ConsultaExistencias(_db).FirstOrDefaultAsync(e => e.ProductoId == productoId);
 
     public async Task<List<MovimientoVm>> MovimientosAsync(int productoId) =>
         await _db.MovimientosInventario.AsNoTracking()

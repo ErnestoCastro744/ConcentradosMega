@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Pedido sin conexión";
 }
 
@@ -41,7 +41,11 @@
 
 <div class="d-flex justify-content-between align-items-center mb-2">
     <h2 class="h6 mb-0">Pedidos guardados en este dispositivo (pendientes: <span id="contPend">0</span>)</h2>
-    <button id="btnSync" type="button" class="btn btn-outline-success btn-sm">Sincronizar ahora</button>
+    <button id="btnSync" type="button" class="btn btn-outline-success btn-sm"
+            data-url-pagos="@Url.Action("Index", "Pagos")">
+        <span id="syncProgreso" class="sync-progress spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
+        <span id="syncTexto">Sincronizar ahora</span>
+    </button>
 </div>
 
 <div class="table-responsive">
@@ -49,7 +53,7 @@
         <thead>
             <tr><th>Fecha</th><th>Cliente</th><th class="text-end">Total estimado</th><th>Estado</th><th></th></tr>
         </thead>
-        <tbody id="tbodyCola"></tbody>
+        <tbody id="tbodyCola" data-url-pedido="@Url.Action("Detalle", "Pedidos", new { id = "__pedido__" })"></tbody>
     </table>
 </div>
 
@@ -59,7 +63,8 @@
             var K_CAT = 'mega_catalogo';
             var K_COLA = 'mega_cola';
             var token = null;
-            var sincronizando = false;
+            var sincronizacion = null;
+            var sincronizacionManual = false;
 
             function uuid() {
                 if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -93,7 +98,9 @@
                 var online = navigator.onLine;
                 el.textContent = online ? 'En línea' : 'Sin conexión';
                 el.className = 'badge ' + (online ? 'bg-success' : 'bg-warning text-dark');
-                $('btnSync').disabled = !online;
+                $('btnSync').disabled = !online || sincronizacionManual;
+                $('syncProgreso').classList.toggle('d-none', !sincronizacionManual);
+                $('syncTexto').textContent = sincronizacionManual ? 'Sincronizando…' : 'Sincronizar ahora';
                 $('btnCat').disabled = !online;
             }
 
@@ -130,6 +137,10 @@
                 recalcular();
             }
 
+            function pedidoSincronizado(pedido) {
+                return pedido.estado === 'sincronizado' && Number.isSafeInteger(pedido.pedidoId) && pedido.pedidoId > 0;
+            }
+
             function pintarCola() {
                 var cola = leer(K_COLA, []);
                 $('contPend').textContent = cola.filter(function (p) { return p.estado === 'pendiente'; }).length;
@@ -143,7 +154,11 @@
                     var texto = p.estado === 'sincronizado' ? 'Sincronizado' : p.estado === 'error' ? 'Con error' : 'Pendiente de sincronizar';
                     var detalle = p.mensaje ? '<small class="d-block text-muted">' + esc(p.mensaje) + '</small>' : '';
                     var accion = p.estado === 'pendiente' ? '' :
-                        '<button type="button" class="btn btn-outline-secondary btn-sm" data-quitar="' + p.guid + '">Quitar</button>';
+                        '<button type="button" class="btn btn-outline-secondary btn-sm" data-quitar="' + esc(p.guid) + '">Quitar</button>';
+                    if (navigator.onLine && pedidoSincronizado(p)) {
+                        var url = tb.dataset.urlPedido.replace('__pedido__', String(p.pedidoId));
+                        accion = '<a class="btn btn-outline-success btn-sm me-2" href="' + esc(url) + '">Ver pedido</a>' + accion;
+                    }
                     return '<tr><td>' + new Date(p.fecha).toLocaleString('es-CR') + '</td>' +
                         '<td>' + esc(p.clienteTexto) + '</td>' +
                         '<td class="text-end">' + colones(p.total) + '</td>' +
@@ -200,45 +215,79 @@
                 if (navigator.onLine) sincronizar();
             }
 
+            function sincronizar() {
+                if (!navigator.onLine) return Promise.resolve(false);
+                if (!sincronizacion) {
+                    sincronizacion = enviarPendientes().finally(function () {
+                        sincronizacion = null;
+                        pintarCola();
+                    });
+                }
+                return sincronizacion;
+            }
+
             // Envía los pedidos pendientes en orden de creación (FIFO)
-            async function sincronizar() {
-                if (sincronizando || !navigator.onLine) return;
+            async function enviarPendientes() {
                 var cola = leer(K_COLA, []);
                 var pendientes = cola.filter(function (p) { return p.estado === 'pendiente'; });
-                if (!pendientes.length) return;
+                if (!pendientes.length) {
+                    return !cola.some(function (p) { return p.estado === 'error'; });
+                }
 
-                sincronizando = true;
+                var completado = true;
                 try {
-                    await descargarCatalogo(false);   // renueva el token y el catálogo guardado
+                    await descargarCatalogo(false);
                     for (var i = 0; i < pendientes.length; i++) {
                         var p = pendientes[i];
-                        try {
-                            var r = await fetch('/api/sync/pedidos', {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
-                                body: JSON.stringify({ guid: p.guid, clienteId: p.clienteId, lineas: p.lineas })
-                            });
-                            var tipo = r.headers.get('content-type') || '';
-                            if (!r.ok || r.redirected || tipo.indexOf('json') < 0) throw new Error('sesion');
-                            var res = await r.json();
-                            if (res.ok) { p.estado = 'sincronizado'; p.pedidoId = res.pedidoId; p.mensaje = res.mensaje; }
-                            else { p.estado = 'error'; p.mensaje = res.mensaje; }
-                            guardar(K_COLA, cola);
-                        } catch (e) {
-                            break;   // sin red o sesión vencida: los pendientes se conservan y se reintentan después
+                        var r = await fetch('/api/sync/pedidos', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                            body: JSON.stringify({ guid: p.guid, clienteId: p.clienteId, lineas: p.lineas })
+                        });
+                        var tipo = r.headers.get('content-type') || '';
+                        if (!r.ok || r.redirected || tipo.indexOf('json') < 0) return false;
+
+                        var res = await r.json();
+                        var colaActual = leer(K_COLA, []);
+                        var pedido = colaActual.find(function (guardado) { return guardado.guid === p.guid; });
+                        if (pedido) {
+                            pedido.estado = res.ok ? 'sincronizado' : 'error';
+                            if (res.ok) pedido.pedidoId = res.pedidoId;
+                            pedido.mensaje = res.mensaje;
+                            guardar(K_COLA, colaActual);
                         }
+                        if (!res.ok) completado = false;
                     }
                 } catch (e) {
-                    // sin conexión o sesión vencida: no se pierde nada
-                } finally {
-                    sincronizando = false;
-                    pintarCola();
+                    return false;
                 }
+
+                return completado && !leer(K_COLA, []).some(function (p) { return p.estado === 'pendiente'; });
             }
 
             $('btnGuardar').addEventListener('click', guardarPedido);
-            $('btnSync').addEventListener('click', sincronizar);
+            $('btnSync').addEventListener('click', async function () {
+                if (sincronizacionManual) return;
+                var urlPagos = this.dataset.urlPagos;
+                sincronizacionManual = true;
+                actualizarRed();
+                mostrarError('');
+
+                try {
+                    if (await sincronizar()) {
+                        var destino = new URL(urlPagos, window.location.href);
+                        var pedido = leer(K_COLA, []).slice().reverse().find(pedidoSincronizado);
+                        if (pedido) destino.searchParams.set('pedidoSincronizado', pedido.pedidoId);
+                        window.location.assign(destino.href);
+                    } else {
+                        mostrarError('No se completó la sincronización. Revise los estados de los pedidos y verifique la conexión.');
+                    }
+                } finally {
+                    sincronizacionManual = false;
+                    actualizarRed();
+                }
+            });
             $('btnCat').addEventListener('click', function () {
                 descargarCatalogo(true).catch(function () { mostrarError('No se pudo actualizar el catálogo. Verifique la conexión y la sesión.'); });
             });
@@ -249,7 +298,7 @@
                 pintarCola();
             });
             window.addEventListener('online', function () { actualizarRed(); sincronizar(); });
-            window.addEventListener('offline', actualizarRed);
+            window.addEventListener('offline', function () { actualizarRed(); pintarCola(); });
 
             // Permite que esta pantalla abra sin Internet
             if ('serviceWorker' in navigator) {

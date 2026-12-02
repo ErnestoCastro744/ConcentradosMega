@@ -43,7 +43,7 @@ public class FacturasController : Controller
 
     // Genera la factura (o reutiliza la existente, RN-12) y la descarga
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Generar(int ventaId)
+    public async Task<IActionResult> Generar(int ventaId, [FromServices] BitacoraSolicitud bitacora)
     {
         if (!await PuedeVerVenta(ventaId)) return Forbid();
         try
@@ -54,6 +54,7 @@ public class FacturasController : Controller
         }
         catch (InvalidOperationException ex)
         {
+            bitacora.MarcarRechazo();
             TempData["Error"] = ex.Message;
             return RedirectToAction(nameof(Index));
         }

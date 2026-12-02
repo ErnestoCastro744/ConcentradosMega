@@ -18,10 +18,13 @@ public class AppDbContext : IdentityDbContext<Usuario>
     public DbSet<Pago> Pagos => Set<Pago>();
     public DbSet<Ruta> Rutas => Set<Ruta>();
     public DbSet<RutaPedido> RutaPedidos => Set<RutaPedido>();
+    public DbSet<RegistroBitacora> RegistrosBitacora => Set<RegistroBitacora>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+
+        b.Entity<RegistroBitacora>().HasIndex(r => new { r.UsuarioId, r.Id });
 
         b.Entity<Cliente>().HasIndex(c => c.Cedula).IsUnique();
         b.Entity<Producto>().HasIndex(p => p.Codigo).IsUnique();
