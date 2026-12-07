@@ -1,0 +1,73 @@
+﻿@model ConcentradosMega.Services.PedidoDetalleVm
+@{
+    ViewData["Title"] = $"Pedido #{Model.Id}";
+    var clase = Model.Estado == "Confirmado" ? "bg-success" : Model.Estado == "Anulado" ? "bg-secondary" : "bg-warning text-dark";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Pedido #@Model.Id <span class="badge @clase">@Model.Estado</span></h1>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Volver</a>
+</div>
+
+<p class="mb-1"><strong>Cliente:</strong> @Model.Cliente</p>
+<p class="mb-1"><strong>Fecha:</strong> @Model.Fecha.ToString("dd/MM/yyyy HH:mm")</p>
+@if (Model.OrigenLocal)
+{
+    <p class="mb-1"><span class="badge bg-info text-dark">Registrado sin conexión</span></p>
+}
+@if (Model.Estado == "Anulado")
+{
+    <p class="mb-1"><strong>Motivo de anulación:</strong> @Model.MotivoAnulacion</p>
+}
+
+<div class="table-responsive mt-3">
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr><th>Código</th><th>Producto</th><th class="text-end">Cantidad</th><th class="text-end">Precio</th><th class="text-end">Subtotal</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var l in Model.Lineas)
+            {
+                <tr>
+                    <td>@l.Codigo</td>
+                    <td>@l.Producto</td>
+                    <td class="text-end">@l.Cantidad</td>
+                    <td class="text-end">₡@l.PrecioUnitario.ToString("N2")</td>
+                    <td class="text-end">₡@l.Subtotal.ToString("N2")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr><th colspan="4" class="text-end">Total</th><th class="text-end">₡@Model.Total.ToString("N2")</th></tr>
+        </tfoot>
+    </table>
+</div>
+
+@if (Model.Estado == "Pendiente")
+{
+    <div class="d-flex gap-2 mb-3">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary">Editar</a>
+        <form asp-action="Confirmar" asp-route-id="@Model.Id" method="post"
+              onsubmit="return confirm('¿Confirmar el pedido? Se creará la venta y se descontará el inventario.');">
+            <button class="btn btn-success">Confirmar pedido</button>
+        </form>
+    </div>
+
+    <form asp-action="Anular" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end"
+          onsubmit="return confirm('¿Anular este pedido?');">
+        <div class="col-md-6">
+            <label class="form-label">Motivo de anulación</label>
+            <input name="motivo" class="form-control" maxlength="250" required />
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-outline-danger">Anular pedido</button>
+        </div>
+    </form>
+}
+else if (Model.Estado == "Confirmado" && Model.VentaId is not null)
+{
+    <div class="d-flex gap-2">
+        <a asp-controller="Pagos" asp-action="Venta" asp-route-id="@Model.VentaId" class="btn btn-outline-success">Ver pagos de la venta #@Model.VentaId</a>
+        <a asp-controller="Facturas" asp-action="Index" class="btn btn-outline-secondary">Ventas y facturas</a>
+    </div>
+}

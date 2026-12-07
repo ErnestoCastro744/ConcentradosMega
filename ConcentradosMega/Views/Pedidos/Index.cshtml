@@ -1,0 +1,53 @@
+﻿@model List<ConcentradosMega.Services.PedidoListaVm>
+@{
+    ViewData["Title"] = "Pedidos";
+    var estado = ViewBag.Estado as string;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Pedidos</h1>
+    <a asp-action="Create" class="btn btn-success btn-sm"><i class="bi bi-plus-lg"></i> Nuevo pedido</a>
+</div>
+
+<form method="get" class="row g-2 align-items-center mb-3">
+    <div class="col-auto">
+        <select name="estado" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="" selected="@(string.IsNullOrEmpty(estado))">Todos los estados</option>
+            <option value="Pendiente" selected="@(estado == "Pendiente")">Pendiente</option>
+            <option value="Confirmado" selected="@(estado == "Confirmado")">Confirmado</option>
+            <option value="Anulado" selected="@(estado == "Anulado")">Anulado</option>
+        </select>
+    </div>
+</form>
+
+@if (!Model.Any())
+{
+    <p class="text-muted">No hay pedidos para mostrar.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th>Estado</th><th class="text-end">Total</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    var clase = p.Estado == "Confirmado" ? "bg-success" : p.Estado == "Anulado" ? "bg-secondary" : "bg-warning text-dark";
+                    <tr>
+                        <td><strong>#@p.Id</strong> @if (p.OrigenLocal) {
+                            <span class="badge bg-info text-dark">sin conexión</span>
+                        }
+                    </td>
+                    <td>@p.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@p.Cliente</td>
+                    <td><span class="badge @clase">@p.Estado</span></td>
+                    <td class="text-end">₡@p.Total.ToString("N2")</td>
+                    <td class="text-end"><a asp-action="Detalle" asp-route-id="@p.Id" class="btn btn-outline-primary btn-sm">Ver</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+}
