@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using ConcentradosMega.Data;
 using ConcentradosMega.Models;
+using ConcentradosMega.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,8 @@ public class InicioViewModel
     public string Nombre { get; set; } = "";
     public string Rol { get; set; } = "";
     public int PedidosPendientes { get; set; }
+    public int PagosPendientes { get; set; }
+    public int VentasPorCobrar { get; set; }
     public int VentasSinFactura { get; set; }
     public int PedidosSinRuta { get; set; }
     public int EntregasPendientes { get; set; }
@@ -26,7 +29,7 @@ public class HomeController : Controller
 
     public HomeController(AppDbContext db) => _db = db;
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index([FromServices] PagoService pagos)
     {
         var id = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         var usuario = await _db.Users.FindAsync(id);
@@ -45,9 +48,12 @@ public class HomeController : Controller
         {
             // RN-02: el vendedor solo cuenta sus propios registros
             var pedidos = _db.Pedidos.AsQueryable();
-            if (User.IsInRole(Roles.Vendedor)) pedidos = pedidos.Where(p => p.VendedorId == id);
+            if (!User.IsInRole(Roles.Administrador)) pedidos = pedidos.Where(p => p.VendedorId == id);
 
             vm.PedidosPendientes = await pedidos.CountAsync(p => p.Estado == EstadosPedido.Pendiente);
+            vm.PagosPendientes = await pedidos.Where(p => p.Venta != null).SelectMany(p => p.Venta!.Pagos)
+                .CountAsync(p => p.Estado == EstadosPago.Pendiente);
+            vm.VentasPorCobrar = await pagos.ContarVentasPorCobrarAsync(id, User.IsInRole(Roles.Administrador));
             vm.VentasSinFactura = await pedidos.CountAsync(p => p.Venta != null && p.Venta.Factura == null);
             vm.PedidosSinRuta = await pedidos.CountAsync(p => p.Estado == EstadosPedido.Confirmado && p.RutaPedido == null);
         }

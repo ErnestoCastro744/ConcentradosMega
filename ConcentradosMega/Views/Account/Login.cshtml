@@ -1,31 +1,35 @@
 @model ConcentradosMega.Controllers.LoginViewModel
 @{ ViewData["Title"] = "Iniciar sesión"; }
 
-<div class="row justify-content-center">
-    <div class="col-12 col-sm-9 col-md-6 col-lg-4">
-        <div class="card shadow-sm mt-4">
-            <div class="card-body p-4">
-                <h1 class="h4 mb-3 text-center">Iniciar sesión</h1>
-                <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
-                    <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
-                    <div class="mb-3">
-                        <label asp-for="Correo" class="form-label"></label>
-                        <input asp-for="Correo" class="form-control" autocomplete="username" autofocus />
-                        <span asp-validation-for="Correo" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="Clave" class="form-label"></label>
-                        <input asp-for="Clave" class="form-control" autocomplete="current-password" />
-                        <span asp-validation-for="Clave" class="text-danger small"></span>
-                    </div>
-                    <div class="form-check mb-3">
-                        <input asp-for="Recordarme" class="form-check-input" />
-                        <label asp-for="Recordarme" class="form-check-label"></label>
-                    </div>
-                    <button type="submit" class="btn btn-mega w-100">Entrar</button>
-                </form>
-            </div>
+<div class="login-panel">
+    <div class="login-intro">
+        <span class="login-intro-icon"><i class="bi bi-truck" aria-hidden="true"></i></span>
+        <div>
+            <p class="login-brand">Concentrados Mega</p>
+            <p class="login-intro-title">Gestiona tus pedidos, ventas y entregas</p>
         </div>
+    </div>
+    <div class="login-content">
+        <h1>Iniciar sesión</h1>
+        <p class="text-muted mb-4">Ingresa con tu correo y contraseña.</p>
+        <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
+            <div asp-validation-summary="ModelOnly" class="login-validation"></div>
+            <div class="mb-3">
+                <label asp-for="Correo" class="form-label"></label>
+                <input asp-for="Correo" class="form-control" autocomplete="username" aria-describedby="correo-error" />
+                <span id="correo-error" asp-validation-for="Correo" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Clave" class="form-label"></label>
+                <input asp-for="Clave" class="form-control" autocomplete="current-password" aria-describedby="clave-error" />
+                <span id="clave-error" asp-validation-for="Clave" class="text-danger small"></span>
+            </div>
+            <div class="form-check mb-4">
+                <input asp-for="Recordarme" class="form-check-input" />
+                <label asp-for="Recordarme" class="form-check-label"></label>
+            </div>
+            <button type="submit" class="btn btn-mega w-100">Entrar</button>
+        </form>
     </div>
 </div>
 

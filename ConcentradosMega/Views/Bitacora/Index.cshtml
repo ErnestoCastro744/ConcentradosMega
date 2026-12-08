@@ -1,0 +1,73 @@
+@model ConcentradosMega.Controllers.BitacoraVm
+@{
+    ViewData["Title"] = "Bitácora";
+}
+
+<h1 class="h3 mb-3">Bitácora de empleados</h1>
+<form asp-action="Index" method="get" class="row gx-2 gy-2 align-items-end mb-4">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <label asp-for="UsuarioId" class="form-label">Empleado</label>
+        <select asp-for="UsuarioId" asp-items="Model.Empleados" class="form-select">
+            <option value="">Todos los empleados</option>
+        </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-mega">Filtrar</button></div>
+    @if (Model.UsuarioId is not null)
+    {
+        <div class="col-auto"><a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtro</a></div>
+    }
+</form>
+
+@if (Model.Registros.Count == 0)
+{
+    <p class="text-muted" role="status">No hay acciones registradas para esta selección.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle table-hover">
+            <thead>
+                <tr>
+                    <th scope="col">Fecha y hora (Costa Rica)</th>
+                    <th scope="col">Empleado</th>
+                    <th scope="col">Módulo</th>
+                    <th scope="col">Acción</th>
+                    <th scope="col">Referencia</th>
+                    <th scope="col">Resultado</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var registro in Model.Registros)
+                {
+                    <tr>
+                        <td class="text-nowrap">
+                            <time datetime="@registro.Fecha.ToString("O")">
+                                @registro.Fecha.ToOffset(TimeSpan.FromHours(-6)).ToString("dd/MM/yyyy HH:mm:ss")
+                            </time>
+                        </td>
+                        <td>@registro.Empleado</td>
+                        <td>@registro.Modulo</td>
+                        <td>@registro.Accion</td>
+                        <td>@(registro.Referencia ?? "—")</td>
+                        <td>@registro.Resultado</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (Model.AntesDe is not null || Model.Siguiente is not null)
+{
+    <nav class="d-flex gap-2 mt-3" aria-label="Páginas de la bitácora">
+        @if (Model.AntesDe is not null)
+        {
+            <a asp-action="Index" asp-route-usuarioId="@Model.UsuarioId" class="btn btn-outline-secondary">Más recientes</a>
+        }
+        @if (Model.Siguiente is long siguiente)
+        {
+            <a asp-action="Index" asp-route-usuarioId="@Model.UsuarioId" asp-route-antesDe="@siguiente"
+               class="btn btn-outline-secondary">Más antiguas</a>
+        }
+    </nav>
+}

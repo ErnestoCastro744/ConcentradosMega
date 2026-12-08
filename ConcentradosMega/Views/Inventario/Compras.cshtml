@@ -1,0 +1,56 @@
+@model List<ConcentradosMega.Services.CompraProductoVm>
+@{
+    ViewData["Title"] = "Compras por producto";
+    var menos = ViewData["Menos"] is true;
+    var esAdmin = ViewData["EsAdmin"] is true;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h1 class="h3 mb-0">Compras por producto</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver a inventario</a>
+</div>
+<p class="text-muted">
+    Unidades de productos activos en @(esAdmin ? "todas las ventas confirmadas" : "tus ventas confirmadas").
+</p>
+
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Orden de compras">
+    <a asp-action="Compras" class="btn @(menos ? "btn-outline-success" : "btn-mega")"
+       aria-current="@(menos ? null : "page")">Más comprados</a>
+    <a asp-action="Compras" asp-route-menos="true" class="btn @(menos ? "btn-mega" : "btn-outline-success")"
+       aria-current="@(menos ? "page" : null)">Menos comprados</a>
+</nav>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted" role="status">No hay productos activos.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" class="text-end" aria-sort="@(menos ? "ascending" : "descending")">Unidades vendidas</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var producto in Model)
+                {
+                    <tr>
+                        <td>@producto.Codigo</td>
+                        <th scope="row">@producto.Nombre</th>
+                        <td class="text-end text-nowrap">
+                            @producto.Unidades.ToString("N0")
+                            @if (producto.Unidades == 0)
+                            {
+                                <span class="badge text-bg-light ms-1">Sin compras</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using ConcentradosMega.Models;
+using ConcentradosMega.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -24,10 +25,13 @@ public class AccountController : Controller
     private readonly SignInManager<Usuario> _signIn;
     private readonly UserManager<Usuario> _users;
 
-    public AccountController(SignInManager<Usuario> signIn, UserManager<Usuario> users)
+    private readonly BitacoraSolicitud _bitacora;
+
+    public AccountController(SignInManager<Usuario> signIn, UserManager<Usuario> users, BitacoraSolicitud bitacora)
     {
         _signIn = signIn;
         _users = users;
+        _bitacora = bitacora;
     }
 
     [AllowAnonymous, HttpGet]
@@ -53,7 +57,10 @@ public class AccountController : Controller
 
         var r = await _signIn.PasswordSignInAsync(usuario, model.Clave, model.Recordarme, lockoutOnFailure: true);
         if (r.Succeeded)
+        {
+            _bitacora.IdentificarInicio(usuario.Id);
             return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl!) : RedirectToAction("Index", "Home");
+        }
 
         ModelState.AddModelError("", r.IsLockedOut
             ? "Cuenta bloqueada temporalmente por intentos fallidos."

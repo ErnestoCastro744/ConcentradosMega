@@ -1,0 +1,80 @@
+@model List<ConcentradosMega.Services.ExistenciaVm>
+@{
+    ViewData["Title"] = "Inventario";
+    var q = ViewBag.Q as string;
+    var soloAlertas = (bool)ViewBag.SoloAlertas;
+    var esAdmin = (bool)ViewBag.EsAdmin;
+    var alertas = (int)ViewBag.Alertas;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Inventario</h1>
+    <a asp-action="Compras" class="btn btn-mega">
+        <i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i> Ver más y menos comprados
+    </a>
+</div>
+
+@if (alertas > 0)
+{
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i>
+        @alertas @(alertas == 1 ? "producto está" : "productos están") por debajo del stock mínimo.
+    </div>
+}
+
+<form method="get" class="row g-2 align-items-center mb-3">
+    <div class="col-md-5">
+        <input name="q" value="@q" class="form-control" placeholder="Buscar por nombre o código" />
+    </div>
+    <div class="col-auto">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="soloAlertas" name="soloAlertas" value="true" @(soloAlertas ? "checked" : "") />
+            <label class="form-check-label" for="soloAlertas">Solo bajo el mínimo</label>
+        </div>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary btn-sm">Buscar</button>
+    </div>
+</form>
+
+@if (!Model.Any())
+{
+    <p class="text-muted">No se encontraron productos.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Producto</th>
+                    <th class="text-end">Existencias</th>
+                    <th class="text-end">Mínimo</th>
+                    <th>Nivel</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var e in Model)
+                {
+                    var clase = e.Nivel == "Normal" ? "bg-success" : e.Nivel == "Agotado" ? "bg-danger" : "bg-warning text-dark";
+                    <tr>
+                        <td>@e.Codigo</td>
+                        <td>@e.Nombre</td>
+                        <td class="text-end">@e.Existencias</td>
+                        <td class="text-end">@e.StockMinimo</td>
+                        <td><span class="badge @clase">@e.Nivel</span></td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Movimientos" asp-route-id="@e.ProductoId" class="btn btn-outline-secondary btn-sm">Movimientos</a>
+                            @if (esAdmin)
+                            {
+                                <a asp-action="Entrada" asp-route-id="@e.ProductoId" class="btn btn-outline-success btn-sm">Registrar entrada</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

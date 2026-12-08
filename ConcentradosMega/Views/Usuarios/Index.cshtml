@@ -1,0 +1,52 @@
+﻿@model List<ConcentradosMega.Controllers.UsuarioFilaVm>
+@{
+    ViewData["Title"] = "Usuarios";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 mb-0">Usuarios del sistema</h1>
+    <a asp-action="Create" class="btn btn-success btn-sm"><i class="bi bi-plus-lg"></i> Nuevo empleado</a>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model)
+            {
+                <tr>
+                    <td>@u.Nombre @if (u.EsActual) {
+                        <small class="text-muted">(usted)</small>
+                    }
+                </td>
+                <td>@u.Correo</td>
+                <td>@u.Rol</td>
+                <td>
+                    @if (u.Activo)
+                    {
+                        <span class="badge bg-success">Activo</span>
+                    }
+                    else
+                    {
+
+                        <span class="badge bg-secondary">Inactivo</span>
+                    }
+                </td>
+                <td class="text-end">
+                    @if (!u.EsActual)
+                    {
+                        <form asp-action="CambiarEstado" asp-route-id="@u.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('¿Confirmar el cambio de estado de este usuario?');">
+                            <button class="btn btn-sm @(u.Activo ? "btn-outline-danger" : "btn-outline-success")">
+                                @(u.Activo ? "Desactivar" : "Activar")
+                            </button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+</div>

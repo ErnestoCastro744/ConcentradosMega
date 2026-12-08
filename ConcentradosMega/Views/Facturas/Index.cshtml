@@ -25,7 +25,7 @@ else
             @foreach (var v in Model)
             {
                 <tr>
-                    <td>#@v.Id <span class="text-muted small">(pedido #@v.PedidoId)</span></td>
+                    <td>#@v.Id <a asp-controller="Pedidos" asp-action="Detalle" asp-route-id="@v.PedidoId" class="small ms-1">Pedido #@v.PedidoId</a></td>
                     <td>@v.Fecha.ToString("dd/MM/yyyy")</td>
                     <td>@v.Pedido!.Cliente!.Nombre</td>
                     <td class="text-end">@FacturaService.Colones(v.Total)</td>

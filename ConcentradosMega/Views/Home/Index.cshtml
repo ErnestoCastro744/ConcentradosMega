@@ -1,48 +1,104 @@
-﻿@using ConcentradosMega.Models
+@using ConcentradosMega.Models
 @model ConcentradosMega.Controllers.InicioViewModel
-@{ ViewData["Title"] = "Inicio"; }
-
-<h1 class="h3">Hola, @Model.Nombre</h1>
-<p class="text-muted">Rol: <span class="badge bg-mega">@Model.Rol</span></p>
-
-<div class="row g-3 mt-1">
-    @if (Model.Rol == Roles.Repartidor)
+@{
+    ViewData["Title"] = "Inicio";
+    var repartidor = Model.Rol == Roles.Repartidor;
+    var administrador = Model.Rol == Roles.Administrador;
+    var accesos = new List<(string Controlador, string Accion, string Nombre, string Icono)>();
+    if (administrador || Model.Rol == Roles.Vendedor)
     {
-        <div class="col-12 col-md-6 col-lg-4">
-            <a asp-controller="Rutas" asp-action="MisEntregas" class="card text-decoration-none h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="display-6 fw-bold text-mega">@Model.EntregasPendientes</div>
-                    <div>Entregas pendientes</div>
-                </div>
-            </a>
-        </div>
-    }
-    else
-    {
-        <div class="col-12 col-md-6 col-lg-4">
-            <div class="card h-100 shadow-sm"><div class="card-body">
-                <div class="display-6 fw-bold text-mega">@Model.PedidosPendientes</div>
-                <div>Pedidos pendientes de confirmar</div>
-            </div></div>
-        </div>
-        <div class="col-12 col-md-6 col-lg-4">
-            <a asp-controller="Facturas" asp-action="Index" class="card text-decoration-none h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="display-6 fw-bold text-mega">@Model.VentasSinFactura</div>
-                    <div>Ventas sin factura</div>
-                </div>
-            </a>
-        </div>
-        @if (Model.Rol == Roles.Administrador)
+        accesos.AddRange([
+            ("Clientes", "Index", "Clientes", "people"),
+            ("Pagos", "Index", "Pagos", "wallet2"),
+            ("Inventario", "Index", "Inventario", "boxes")
+        ]);
+
+        if (administrador)
         {
-            <div class="col-12 col-md-6 col-lg-4">
-                <a asp-controller="Rutas" asp-action="Crear" class="card text-decoration-none h-100 shadow-sm">
-                    <div class="card-body">
-                        <div class="display-6 fw-bold text-mega">@Model.PedidosSinRuta</div>
-                        <div>Pedidos confirmados sin ruta</div>
-                    </div>
-                </a>
-            </div>
+            accesos.Add(("Rutas", "Index", "Rutas", "signpost-2"));
         }
+    }
+}
+
+<div class="dashboard">
+    <header class="dashboard-hero">
+        <div class="dashboard-hero-content">
+            @if (!string.IsNullOrWhiteSpace(Model.Rol))
+            {
+                <p class="dashboard-role">@Model.Rol</p>
+            }
+            <h1>Hola, @Model.Nombre</h1>
+            <p>@(repartidor ? "Consulta las entregas asignadas a tu ruta." : "Consulta los pedidos, abonos y ventas pendientes.")</p>
+        </div>
+        <div class="dashboard-hero-icon" aria-hidden="true">
+            <i class="bi @(repartidor ? "bi-truck" : "bi-box-seam")"></i>
+        </div>
+    </header>
+
+    <section aria-labelledby="pendientes-titulo">
+        <h2 class="dashboard-heading" id="pendientes-titulo">Resumen de pendientes</h2>
+        <div class="dashboard-metrics">
+            @if (repartidor)
+            {
+                <a asp-controller="Rutas" asp-action="MisEntregas" class="dashboard-metric">
+                    <span class="dashboard-icon"><i class="bi bi-truck" aria-hidden="true"></i></span>
+                    <strong>@Model.EntregasPendientes</strong>
+                    <span>Entregas pendientes</span>
+                    <span class="dashboard-metric-action">Ver mis entregas</span>
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Pedidos" asp-action="Index" asp-route-estado="@EstadosPedido.Pendiente" class="dashboard-metric">
+                    <span class="dashboard-icon dashboard-icon--amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+                    <strong>@Model.PedidosPendientes</strong>
+                    <span>Pedidos pendientes de confirmar</span>
+                    <span class="dashboard-metric-action">Revisar pedidos</span>
+                </a>
+                <a asp-controller="Pagos" asp-action="Index" asp-route-soloConSaldo="true" class="dashboard-metric">
+                    <span class="dashboard-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
+                    <strong>@Model.VentasPorCobrar</strong>
+                    <span>Ventas con saldo por cobrar</span>
+                    <span class="dashboard-metric-action">Revisar saldos</span>
+                </a>
+                <a asp-controller="Pagos" asp-action="Pendientes" class="dashboard-metric">
+                    <span class="dashboard-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span>
+                    <strong>@Model.PagosPendientes</strong>
+                    <span>Abonos pendientes de confirmar</span>
+                    <span class="dashboard-metric-action">Revisar abonos</span>
+                </a>
+                <a asp-controller="Facturas" asp-action="Index" class="dashboard-metric">
+                    <span class="dashboard-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+                    <strong>@Model.VentasSinFactura</strong>
+                    <span>Ventas sin factura</span>
+                    <span class="dashboard-metric-action">Ir a facturas</span>
+                </a>
+                @if (administrador)
+                {
+                    <a asp-controller="Rutas" asp-action="Crear" class="dashboard-metric">
+                        <span class="dashboard-icon dashboard-icon--blue"><i class="bi bi-signpost-2" aria-hidden="true"></i></span>
+                        <strong>@Model.PedidosSinRuta</strong>
+                        <span>Pedidos confirmados sin ruta</span>
+                        <span class="dashboard-metric-action">Crear ruta</span>
+                    </a>
+                }
+            }
+        </div>
+    </section>
+
+    @if (accesos.Count > 0)
+    {
+        <section aria-labelledby="accesos-titulo">
+            <h2 class="dashboard-heading" id="accesos-titulo">Accesos rápidos</h2>
+            <div class="dashboard-shortcuts">
+                @foreach (var acceso in accesos)
+                {
+                    <a asp-controller="@acceso.Controlador" asp-action="@acceso.Accion" class="dashboard-shortcut">
+                        <span class="dashboard-icon"><i class="bi bi-@acceso.Icono" aria-hidden="true"></i></span>
+                        @acceso.Nombre
+                    </a>
+                }
+            </div>
+        </section>
     }
 </div>
